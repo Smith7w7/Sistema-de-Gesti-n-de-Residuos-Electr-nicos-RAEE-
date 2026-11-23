@@ -8,6 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { Venta, DetalleVenta } from '../../models/venta.model';
 import { Cliente } from '../../models/cliente.model';
 import { Producto } from '../../models/producto.model';
+import { extraerMensajeError } from '../../core/utils/error.util';
 
 @Component({
   selector: 'app-ventas',
@@ -26,16 +27,17 @@ import { Producto } from '../../models/producto.model';
         </button>
       </div>
 
-      <!-- Alertas con *ngIf -->
+      <!-- Alertas de Confirmación y Error -->
       <div class="alert alert-success alert-dismissible fade show" *ngIf="mensajeExito">
         <i class="bi bi-check-circle-fill me-2"></i>{{ mensajeExito }}
         <button type="button" class="btn-close" (click)="mensajeExito = ''"></button>
       </div>
-      <div class="alert alert-danger" *ngIf="mensajeError">
+      <div class="alert alert-danger alert-dismissible fade show" *ngIf="mensajeError">
         <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ mensajeError }}
+        <button type="button" class="btn-close" (click)="mensajeError = ''"></button>
       </div>
 
-      <!-- SECCIÓN 1: FORMULARIO DE NUEVA VENTA (CON CARRITO) -->
+      <!-- SECCIÓN 1: FORMULARIO DE NUEVA VENTA (CON CARRITO Y VALIDACIONES) -->
       <div class="row g-4" *ngIf="mostrarFormulario">
         <div class="col-lg-5">
           <div class="custom-card">
@@ -46,21 +48,34 @@ import { Producto } from '../../models/producto.model';
               <!-- Selección de Cliente -->
               <div class="mb-3">
                 <label class="form-label fw-semibold">Seleccionar Cliente *</label>
-                <select class="form-select" [(ngModel)]="clienteSeleccionadoId">
+                <select
+                  class="form-select"
+                  [(ngModel)]="clienteSeleccionadoId"
+                  name="clienteSeleccionado"
+                  #cliSelect="ngModel"
+                  required
+                  [class.is-invalid]="!clienteSeleccionadoId && intentoEmitir"
+                >
                   <option [ngValue]="null">-- Seleccione Cliente --</option>
-                  <option *ngFor="let c of clientes" [value]="c.id">
+                  <option *ngFor="let c of clientes" [ngValue]="c.id">
                     {{ c.nombre }} ({{ c.identificacion }})
                   </option>
                 </select>
+                <div class="invalid-feedback">Debe seleccionar un cliente para emitir la venta.</div>
               </div>
 
               <!-- Selección de Producto -->
               <div class="mb-3">
                 <label class="form-label fw-semibold">Seleccionar Producto / Equipo *</label>
-                <select class="form-select" [(ngModel)]="productoSeleccionadoId" (change)="onProductoChange()">
+                <select
+                  class="form-select"
+                  [(ngModel)]="productoSeleccionadoId"
+                  name="productoSeleccionado"
+                  (change)="onProductoChange()"
+                >
                   <option [ngValue]="null">-- Seleccione Producto --</option>
-                  <option *ngFor="let p of productos" [value]="p.id" [disabled]="p.stock === 0">
-                    {{ p.nombre }} - {{ p.precio | currency:'PEN':'S/. ' }} (Stock: {{ p.stock }})
+                  <option *ngFor="let p of productos" [ngValue]="p.id" [disabled]="stockDisponibleParaAgregar(p) <= 0">
+                    {{ p.nombre }} - {{ p.precio | currency:'PEN':'S/. ' }} (Disponible: {{ stockDisponibleParaAgregar(p) }})
                   </option>
                 </select>
               </div>
@@ -68,14 +83,20 @@ import { Producto } from '../../models/producto.model';
               <!-- Cantidad y Subtotal -->
               <div class="row g-2 mb-3">
                 <div class="col-6">
-                  <label class="form-label fw-semibold">Cantidad</label>
+                  <label class="form-label fw-semibold">Cantidad *</label>
                   <input
                     type="number"
                     class="form-control"
                     [(ngModel)]="cantidadItem"
+                    name="cantidadItem"
                     min="1"
-                    [max]="productoSeleccionado?.stock || 99"
+                    [max]="stockDisponibleActual()"
+                    [class.is-invalid]="cantidadInvalida()"
                   />
+                  <div class="invalid-feedback" *ngIf="cantidadItem <= 0">La cantidad debe ser mayor a 0.</div>
+                  <div class="invalid-feedback" *ngIf="productoSeleccionado && cantidadItem > stockDisponibleActual()">
+                    Excede el stock disponible ({{ stockDisponibleActual() }}).
+                  </div>
                 </div>
                 <div class="col-6">
                   <label class="form-label fw-semibold">Precio Unitario</label>
@@ -91,7 +112,7 @@ import { Producto } from '../../models/producto.model';
               <button
                 class="btn btn-outline-success w-100"
                 (click)="agregarAlCarrito()"
-                [disabled]="!productoSeleccionadoId || cantidadItem <= 0"
+                [disabled]="!productoSeleccionado || cantidadInvalida()"
               >
                 <i class="bi bi-plus-lg me-1"></i>Agregar al Detalle
               </button>
@@ -151,10 +172,12 @@ import { Producto } from '../../models/producto.model';
             <div class="card-footer bg-white p-3 text-end">
               <button
                 class="btn btn-success px-4 py-2 fw-semibold"
-                [disabled]="carrito.length === 0 || !clienteSeleccionadoId"
+                [disabled]="carrito.length === 0 || !clienteSeleccionadoId || procesando"
                 (click)="procesarVenta()"
               >
-                <i class="bi bi-check2-circle me-1"></i>Confirmar y Emitir Venta
+                <span *ngIf="procesando" class="spinner-border spinner-border-sm me-2"></span>
+                <i *ngIf="!procesando" class="bi bi-check2-circle me-1"></i>
+                {{ procesando ? 'Procesando...' : 'Confirmar y Emitir Venta' }}
               </button>
             </div>
           </div>
@@ -226,6 +249,8 @@ export class VentasComponent implements OnInit {
   mostrarFormulario = false;
   mensajeExito = '';
   mensajeError = '';
+  procesando = false;
+  intentoEmitir = false;
 
   clienteSeleccionadoId: number | null = null;
   productoSeleccionadoId: number | null = null;
@@ -247,22 +272,38 @@ export class VentasComponent implements OnInit {
 
   cargarDatos(): void {
     this.ventaService.listar().subscribe({
-      next: (v) => { this.ventas = v; }
+      next: (v) => { this.ventas = v; },
+      error: (err) => {
+        this.mensajeError = extraerMensajeError(err, 'No se pudo cargar el historial de ventas.');
+      }
     });
     this.clienteService.listar().subscribe({
-      next: (c) => { this.clientes = c; }
+      next: (c) => { this.clientes = c; },
+      error: (err) => {
+        if (!this.mensajeError) {
+          this.mensajeError = extraerMensajeError(err, 'No se pudo cargar la lista de clientes.');
+        }
+      }
     });
     this.productoService.listar().subscribe({
-      next: (p) => { this.productos = p; }
+      next: (p) => { this.productos = p; },
+      error: (err) => {
+        if (!this.mensajeError) {
+          this.mensajeError = extraerMensajeError(err, 'No se pudo cargar el inventario de productos.');
+        }
+      }
     });
   }
 
   toggleModoRegistro(): void {
     this.mostrarFormulario = !this.mostrarFormulario;
+    this.mensajeError = '';
+    this.intentoEmitir = false;
     if (this.mostrarFormulario) {
       this.carrito = [];
       this.clienteSeleccionadoId = null;
       this.productoSeleccionadoId = null;
+      this.productoSeleccionado = null;
       this.cantidadItem = 1;
     }
   }
@@ -276,16 +317,38 @@ export class VentasComponent implements OnInit {
     }
   }
 
-  agregarAlCarrito(): void {
-    if (!this.productoSeleccionado) return;
+  stockDisponibleParaAgregar(p: Producto): number {
+    const enCarrito = this.carrito
+      .filter(item => item.producto.id === p.id)
+      .reduce((acc, item) => acc + item.cantidad, 0);
+    return Math.max(0, (p.stock || 0) - enCarrito);
+  }
 
-    const subtotal = this.productoSeleccionado.precio * this.cantidadItem;
-    this.carrito.push({
-      producto: this.productoSeleccionado,
-      cantidad: this.cantidadItem,
-      precioUnitario: this.productoSeleccionado.precio,
-      subtotal: subtotal
-    });
+  stockDisponibleActual(): number {
+    return this.productoSeleccionado ? this.stockDisponibleParaAgregar(this.productoSeleccionado) : 0;
+  }
+
+  cantidadInvalida(): boolean {
+    if (!this.productoSeleccionado) return false;
+    return !this.cantidadItem || this.cantidadItem <= 0 || this.cantidadItem > this.stockDisponibleActual();
+  }
+
+  agregarAlCarrito(): void {
+    if (!this.productoSeleccionado || this.cantidadInvalida()) return;
+    this.mensajeError = '';
+
+    const existente = this.carrito.find(item => item.producto.id === this.productoSeleccionado!.id);
+    if (existente) {
+      existente.cantidad += this.cantidadItem;
+      existente.subtotal = existente.cantidad * existente.precioUnitario;
+    } else {
+      this.carrito.push({
+        producto: this.productoSeleccionado,
+        cantidad: this.cantidadItem,
+        precioUnitario: this.productoSeleccionado.precio,
+        subtotal: this.productoSeleccionado.precio * this.cantidadItem
+      });
+    }
 
     this.productoSeleccionadoId = null;
     this.productoSeleccionado = null;
@@ -301,7 +364,13 @@ export class VentasComponent implements OnInit {
   }
 
   procesarVenta(): void {
-    if (!this.clienteSeleccionadoId || this.carrito.length === 0) return;
+    this.intentoEmitir = true;
+    this.mensajeError = '';
+
+    if (!this.clienteSeleccionadoId || this.carrito.length === 0) {
+      this.mensajeError = 'Debe seleccionar un cliente y agregar al menos un producto al detalle.';
+      return;
+    }
 
     const cliente = this.clientes.find(c => c.id === Number(this.clienteSeleccionadoId));
     if (!cliente) return;
@@ -313,27 +382,35 @@ export class VentasComponent implements OnInit {
       detalles: this.carrito
     };
 
+    this.procesando = true;
     this.ventaService.crear(nuevaVenta).subscribe({
       next: () => {
-        this.mensajeExito = 'Venta registrada y procesada exitosamente';
+        this.procesando = false;
+        this.intentoEmitir = false;
+        this.mensajeExito = 'Venta registrada y stock actualizado exitosamente.';
         this.mostrarFormulario = false;
         this.cargarDatos();
       },
       error: (err) => {
-        this.mensajeError = err.error?.message || 'Error al emitir la venta';
+        this.procesando = false;
+        this.mensajeError = extraerMensajeError(err, 'Error al emitir la venta.');
       }
     });
   }
 
   eliminarVenta(id: number): void {
-    if (confirm('¿Desea anular o eliminar la venta seleccionada?')) {
+    if (confirm('¿Desea anular o eliminar la venta seleccionada? (Se restaurará el stock de los equipos)')) {
+      this.mensajeError = '';
+      this.mensajeExito = '';
       this.ventaService.eliminar(id).subscribe({
         next: () => {
-          this.mensajeExito = 'Venta eliminada del registro';
+          this.mensajeExito = 'Venta anulada correctamente y stock restaurado.';
           this.cargarDatos();
+        },
+        error: (err) => {
+          this.mensajeError = extraerMensajeError(err, 'No se pudo eliminar la venta.');
         }
       });
     }
   }
 }
-

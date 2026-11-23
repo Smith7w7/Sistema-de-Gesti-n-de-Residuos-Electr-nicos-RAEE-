@@ -1,10 +1,11 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { ProductoService } from '../../services/producto.service';
 import { ClienteService } from '../../services/cliente.service';
 import { VentaService } from '../../services/venta.service';
 import { AuthService } from '../../core/services/auth.service';
+import { extraerMensajeError } from '../../core/utils/error.util';
 
 @Component({
   selector: 'app-inicio',
@@ -21,6 +22,16 @@ import { AuthService } from '../../core/services/auth.service';
         <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 fs-6">
           <i class="bi bi-shield-check me-1"></i>Sesión Autenticada con JWT
         </span>
+      </div>
+
+      <!-- Alerta de Acceso Denegado o Error de Conexión -->
+      <div class="alert alert-warning alert-dismissible fade show" *ngIf="mensajeAlerta">
+        <i class="bi bi-shield-exclamation me-2"></i>{{ mensajeAlerta }}
+        <button type="button" class="btn-close" (click)="mensajeAlerta = ''"></button>
+      </div>
+      <div class="alert alert-danger alert-dismissible fade show" *ngIf="mensajeError">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ mensajeError }}
+        <button type="button" class="btn-close" (click)="mensajeError = ''"></button>
       </div>
 
       <!-- CSS Grid con KPIs de Resumen -->
@@ -75,36 +86,47 @@ import { AuthService } from '../../core/services/auth.service';
             </div>
             <div class="card-body">
               <div class="row g-3">
-                <div class="col-md-4">
+                <div [ngClass]="authService.isAdmin() ? 'col-md-6 col-xl-3' : 'col-md-4'">
                   <div class="p-3 border rounded text-center h-100 d-flex flex-column justify-content-between bg-light">
                     <div>
                       <i class="bi bi-box-seam fs-1 text-primary mb-2"></i>
-                      <h6 class="fw-bold">Gestión de Equipos</h6>
+                      <h6 class="fw-bold">Equipos RAEE</h6>
                       <p class="text-muted small">Registrar, actualizar estado y dar trazabilidad a los residuos.</p>
                     </div>
                     <a routerLink="/productos" class="btn btn-outline-primary btn-sm mt-2">Ir a Productos</a>
                   </div>
                 </div>
 
-                <div class="col-md-4">
+                <div [ngClass]="authService.isAdmin() ? 'col-md-6 col-xl-3' : 'col-md-4'">
                   <div class="p-3 border rounded text-center h-100 d-flex flex-column justify-content-between bg-light">
                     <div>
                       <i class="bi bi-person-lines-fill fs-1 text-success mb-2"></i>
-                      <h6 class="fw-bold">Directorio de Clientes</h6>
+                      <h6 class="fw-bold">Clientes</h6>
                       <p class="text-muted small">Personas naturales y empresas recicladoras asociadas.</p>
                     </div>
                     <a routerLink="/clientes" class="btn btn-outline-success btn-sm mt-2">Ir a Clientes</a>
                   </div>
                 </div>
 
-                <div class="col-md-4">
+                <div [ngClass]="authService.isAdmin() ? 'col-md-6 col-xl-3' : 'col-md-4'">
                   <div class="p-3 border rounded text-center h-100 d-flex flex-column justify-content-between bg-light">
                     <div>
                       <i class="bi bi-receipt-cutoff fs-1 text-info mb-2"></i>
-                      <h6 class="fw-bold">Ventas y Disposición</h6>
+                      <h6 class="fw-bold">Ventas</h6>
                       <p class="text-muted small">Generar órdenes de salida y comercialización de piezas.</p>
                     </div>
                     <a routerLink="/ventas" class="btn btn-outline-info btn-sm mt-2">Ir a Ventas</a>
+                  </div>
+                </div>
+
+                <div class="col-md-6 col-xl-3" *ngIf="authService.isAdmin()">
+                  <div class="p-3 border rounded text-center h-100 d-flex flex-column justify-content-between bg-light">
+                    <div>
+                      <i class="bi bi-person-gear fs-1 text-danger mb-2"></i>
+                      <h6 class="fw-bold">Usuarios</h6>
+                      <p class="text-muted small">Administrar cuentas, roles y accesos protegidos.</p>
+                    </div>
+                    <a routerLink="/usuarios" class="btn btn-outline-danger btn-sm mt-2">Ir a Usuarios</a>
                   </div>
                 </div>
               </div>
@@ -138,15 +160,21 @@ export class InicioComponent implements OnInit {
   totalClientes = 0;
   pendientesCount = 0;
   totalVentasImporte = 0;
+  mensajeAlerta = '';
+  mensajeError = '';
 
   constructor(
     public authService: AuthService,
     private productoService: ProductoService,
     private clienteService: ClienteService,
-    private ventaService: VentaService
+    private ventaService: VentaService,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.get('accesoDenegado') === 'true') {
+      this.mensajeAlerta = 'Acceso denegado: la sección solicitada es exclusiva para usuarios con rol ADMINISTRADOR.';
+    }
     this.cargarMetricas();
   }
 
@@ -155,20 +183,32 @@ export class InicioComponent implements OnInit {
       next: (prods) => {
         this.totalProductos = prods.length;
         this.pendientesCount = prods.filter(p => p.estado === 'RECIBIDO').length;
+      },
+      error: (err) => {
+        this.mensajeError = extraerMensajeError(err, 'No se pudieron cargar los indicadores del panel.');
       }
     });
 
     this.clienteService.listar().subscribe({
       next: (clis) => {
         this.totalClientes = clis.length;
+      },
+      error: (err) => {
+        if (!this.mensajeError) {
+          this.mensajeError = extraerMensajeError(err, 'No se pudo obtener el conteo de clientes.');
+        }
       }
     });
 
     this.ventaService.listar().subscribe({
       next: (ventas) => {
         this.totalVentasImporte = ventas.reduce((acc, v) => acc + (v.total || 0), 0);
+      },
+      error: (err) => {
+        if (!this.mensajeError) {
+          this.mensajeError = extraerMensajeError(err, 'No se pudo obtener el resumen de ventas.');
+        }
       }
     });
   }
 }
-

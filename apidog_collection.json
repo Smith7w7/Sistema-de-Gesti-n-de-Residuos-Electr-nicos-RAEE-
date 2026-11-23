@@ -763,6 +763,161 @@
 					"response": []
 				}
 			]
+		},
+		{
+			"name": "6. Usuarios (CRUD - Exclusivo ADMIN)",
+			"item": [
+				{
+					"name": "6.1 Mi Perfil (Usuario Autenticado)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios/me",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "usuarios", "me"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "6.2 Listar Usuarios (INDEX - Sólo ADMIN)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "usuarios"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "6.3 Obtener Usuario por ID (SHOW - Sólo ADMIN)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios/1",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "usuarios", "1"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "6.4 Crear Usuario (CREATE - Sólo ADMIN)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"username\": \"vendedor2\",\n  \"password\": \"clave1234\",\n  \"email\": \"vendedor2@raee.edu.pe\",\n  \"rol\": \"ROLE_VENDEDOR\",\n  \"activo\": true\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "usuarios"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "6.5 Actualizar Usuario (UPDATE - Sólo ADMIN)",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"username\": \"vendedor2\",\n  \"email\": \"vendedor2.editado@raee.edu.pe\",\n  \"rol\": \"ROLE_VENDEDOR\",\n  \"activo\": true\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios/3",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "usuarios", "3"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "6.6 Activar / Desactivar Usuario (PATCH - Sólo ADMIN)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"activo\": false\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios/3/estado",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "usuarios", "3", "estado"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "6.7 Eliminar Usuario (DELETE - Sólo ADMIN)",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios/3",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "usuarios", "3"]
+						}
+					},
+					"response": []
+				}
+			]
 		}
 	]
 }

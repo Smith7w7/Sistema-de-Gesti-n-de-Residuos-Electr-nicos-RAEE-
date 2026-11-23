@@ -5,8 +5,10 @@ import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.example.demo.entity.Cliente;
+import com.example.demo.exception.BadRequestException;
 import com.example.demo.repository.ClienteRepository;
 
 @Service
@@ -23,10 +25,20 @@ public class ClienteService {
         return repository.findById(id).orElse(null);
     }
 
+    @Transactional
     public Cliente guardar(Cliente cliente) {
+        if (cliente.getIdentificacion() != null) {
+            String doc = cliente.getIdentificacion().trim();
+            cliente.setIdentificacion(doc);
+            Optional<Cliente> existente = repository.buscarPorIdentificacion(doc);
+            if (existente.isPresent() && (cliente.getId() == null || !existente.get().getId().equals(cliente.getId()))) {
+                throw new BadRequestException("Ya existe un cliente registrado con la identificación '" + doc + "'.");
+            }
+        }
         return repository.save(cliente);
     }
 
+    @Transactional
     public void eliminar(Long id) {
         repository.deleteById(id);
     }

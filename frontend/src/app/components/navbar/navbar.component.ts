@@ -41,6 +41,11 @@ import { AuthService } from '../../core/services/auth.service';
                 <i class="bi bi-cart-check me-1"></i>Ventas
               </a>
             </li>
+            <li class="nav-item" *ngIf="authService.isAdmin()">
+              <a class="nav-link" routerLink="/usuarios" routerLinkActive="active">
+                <i class="bi bi-person-gear me-1"></i>Usuarios
+              </a>
+            </li>
           </ul>
 
           <div class="d-flex align-items-center gap-3" *ngIf="authService.currentUser$ | async as user; else loginBtn">
@@ -81,4 +86,3 @@ export class NavbarComponent {
     this.router.navigate(['/login']);
   }
 }
-

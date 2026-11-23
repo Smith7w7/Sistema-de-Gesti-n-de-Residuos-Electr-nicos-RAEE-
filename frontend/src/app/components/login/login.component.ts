@@ -1,8 +1,9 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { extraerMensajeError } from '../../core/utils/error.util';
 
 @Component({
   selector: 'app-login',
@@ -19,16 +20,20 @@ import { AuthService } from '../../core/services/auth.service';
           <p class="text-muted small">Gestión de Residuos Electrónicos (RAEE) y Ventas</p>
         </div>
 
-        <!-- Alerta de Error Interpolada con Directiva *ngIf -->
-        <div class="alert alert-danger d-flex align-items-center py-2" *ngIf="errorMessage">
+        <div class="alert alert-warning d-flex align-items-center py-2 small" *ngIf="sessionExpiredMessage">
+          <i class="bi bi-clock-history me-2"></i>
+          <div>{{ sessionExpiredMessage }}</div>
+        </div>
+
+        <div class="alert alert-danger d-flex align-items-center py-2 small" *ngIf="errorMessage">
           <i class="bi bi-exclamation-triangle-fill me-2"></i>
           <div>{{ errorMessage }}</div>
         </div>
 
-        <form #loginForm="ngForm" (ngSubmit)="onLogin(loginForm)">
+        <form #loginForm="ngForm" (ngSubmit)="onLogin(loginForm)" novalidate>
           <!-- Campo Usuario -->
           <div class="mb-3">
-            <label class="form-label fw-semibold">Usuario</label>
+            <label class="form-label fw-semibold">Usuario *</label>
             <div class="input-group">
               <span class="input-group-text"><i class="bi bi-person"></i></span>
               <input
@@ -37,19 +42,23 @@ import { AuthService } from '../../core/services/auth.service';
                 name="username"
                 [(ngModel)]="credentials.username"
                 required
+                minlength="3"
                 placeholder="Ej: admin o vendedor"
                 #userField="ngModel"
-                [class.is-invalid]="userField.invalid && userField.touched"
+                [class.is-invalid]="userField.invalid && (userField.touched || loginForm.submitted)"
               />
             </div>
-            <div class="invalid-feedback d-block" *ngIf="userField.invalid && userField.touched">
-              El usuario es requerido
+            <div class="invalid-feedback d-block" *ngIf="userField.errors?.['required'] && (userField.touched || loginForm.submitted)">
+              El usuario es requerido.
+            </div>
+            <div class="invalid-feedback d-block" *ngIf="userField.errors?.['minlength'] && (userField.touched || loginForm.submitted)">
+              El usuario debe tener al menos 3 caracteres.
             </div>
           </div>
 
           <!-- Campo Contraseña con Toggle de Visibilidad -->
           <div class="mb-4">
-            <label class="form-label fw-semibold">Contraseña</label>
+            <label class="form-label fw-semibold">Contraseña *</label>
             <div class="input-group">
               <span class="input-group-text"><i class="bi bi-key"></i></span>
               <input
@@ -58,9 +67,10 @@ import { AuthService } from '../../core/services/auth.service';
                 name="password"
                 [(ngModel)]="credentials.password"
                 required
+                minlength="4"
                 placeholder="••••••••"
                 #passField="ngModel"
-                [class.is-invalid]="passField.invalid && passField.touched"
+                [class.is-invalid]="passField.invalid && (passField.touched || loginForm.submitted)"
               />
               <button
                 type="button"
@@ -70,12 +80,14 @@ import { AuthService } from '../../core/services/auth.service';
                 <i class="bi" [ngClass]="showPassword ? 'bi-eye-slash' : 'bi-eye'"></i>
               </button>
             </div>
-            <div class="invalid-feedback d-block" *ngIf="passField.invalid && passField.touched">
-              La contraseña es requerida
+            <div class="invalid-feedback d-block" *ngIf="passField.errors?.['required'] && (passField.touched || loginForm.submitted)">
+              La contraseña es requerida.
+            </div>
+            <div class="invalid-feedback d-block" *ngIf="passField.errors?.['minlength'] && (passField.touched || loginForm.submitted)">
+              La contraseña debe tener al menos 4 caracteres.
             </div>
           </div>
 
-          <!-- Botón con Property Binding en disabled -->
           <button
             type="submit"
             class="btn btn-success w-100 py-2 fw-semibold"
@@ -115,34 +127,49 @@ import { AuthService } from '../../core/services/auth.service';
     }
   `]
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   credentials = { username: '', password: '' };
   showPassword = false;
   loading = false;
   errorMessage = '';
+  sessionExpiredMessage = '';
 
-  constructor(private authService: AuthService, private router: Router) {}
+  constructor(
+    private authService: AuthService,
+    private router: Router,
+    private route: ActivatedRoute
+  ) {}
+
+  ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.get('expired') === 'true') {
+      this.sessionExpiredMessage = 'Su sesión JWT expiró o fue invalidada. Inicie sesión nuevamente.';
+    }
+  }
 
   togglePassword(): void {
     this.showPassword = !this.showPassword;
   }
 
   onLogin(form: NgForm): void {
-    if (form.invalid) return;
+    if (form.invalid) {
+      form.control.markAllAsTouched();
+      return;
+    }
 
     this.loading = true;
     this.errorMessage = '';
+    this.sessionExpiredMessage = '';
 
     this.authService.login(this.credentials).subscribe({
       next: () => {
         this.loading = false;
-        this.router.navigate(['/inicio']);
+        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/inicio';
+        this.router.navigateByUrl(returnUrl);
       },
       error: (err) => {
         this.loading = false;
-        this.errorMessage = err.error?.message || 'Credenciales inválidas. Por favor verifique.';
+        this.errorMessage = extraerMensajeError(err, 'Credenciales inválidas. Por favor verifique.');
       }
     });
   }
 }
-
