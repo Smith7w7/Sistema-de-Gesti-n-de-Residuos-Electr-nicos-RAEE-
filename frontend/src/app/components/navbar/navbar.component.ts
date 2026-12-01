@@ -46,6 +46,11 @@ import { AuthService } from '../../core/services/auth.service';
                 <i class="bi bi-person-gear me-1"></i>Usuarios
               </a>
             </li>
+            <li class="nav-item">
+              <a class="nav-link text-info" href="http://localhost:8080/swagger-ui.html" target="_blank" rel="noopener">
+                <i class="bi bi-file-code me-1"></i>API Swagger
+              </a>
+            </li>
           </ul>
 
           <div class="d-flex align-items-center gap-3" *ngIf="authService.currentUser$ | async as user; else loginBtn">

@@ -2,6 +2,8 @@ package com.example.demo.controller;
 
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -15,6 +17,7 @@ import com.example.demo.service.ClienteService;
 
 @RestController
 @RequestMapping("/api/clientes")
+@Tag(name = "3. Clientes", description = "Directorio de personas naturales y jurídicas")
 public class ClienteController {
 
     @Autowired

@@ -7,6 +7,11 @@ import com.example.demo.entity.Usuario;
 import com.example.demo.exception.BadRequestException;
 import com.example.demo.repository.UsuarioRepository;
 import com.example.demo.security.jwt.JwtUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -19,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
+@Tag(name = "1. Autenticación (JWT)", description = "Inicio de sesión y registro de usuarios con emisión de token JWT")
 public class AuthController {
 
     @Autowired
@@ -34,6 +40,12 @@ public class AuthController {
     private JwtUtil jwtUtil;
 
     @PostMapping("/login")
+    @SecurityRequirements
+    @Operation(summary = "Iniciar sesión (Obtener Token JWT)", description = "Autentica usuario y contraseña y retorna un token JWT Bearer para autorizar las demás peticiones en Swagger.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Autenticación exitosa"),
+            @ApiResponse(responseCode = "401", description = "Credenciales inválidas o cuenta inactiva")
+    })
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
@@ -48,6 +60,12 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @SecurityRequirements
+    @Operation(summary = "Registrar nuevo usuario", description = "Registra un usuario nuevo con contraseña encriptada BCrypt y devuelve su token JWT.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Usuario registrado"),
+            @ApiResponse(responseCode = "400", description = "Username/email duplicado o datos inválidos")
+    })
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
         if (usuarioRepository.existsByUsername(request.getUsername())) {
             throw new BadRequestException("El nombre de usuario '" + request.getUsername() + "' ya está en uso.");

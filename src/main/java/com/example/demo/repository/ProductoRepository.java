@@ -2,6 +2,8 @@ package com.example.demo.repository;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,4 +27,18 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
 
     // 4. Ejecuta @NamedQuery Producto.buscarPorRangoPrecio con parámetros seguros
     List<Producto> buscarPorRangoPrecio(@Param("minPrecio") Double minPrecio, @Param("maxPrecio") Double maxPrecio);
+
+    // 5. Consulta paginada y filtrada en servidor por texto (nombre, marca, modelo) y estado
+    @Query("""
+            SELECT p FROM Producto p
+            WHERE (:estado IS NULL OR p.estado = :estado)
+              AND (:search IS NULL
+                   OR LOWER(p.nombre) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.marca, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(p.modelo, '')) LIKE LOWER(CONCAT('%', :search, '%')))
+            """)
+    Page<Producto> buscarPaginado(
+            @Param("search") String search,
+            @Param("estado") String estado,
+            Pageable pageable);
 }

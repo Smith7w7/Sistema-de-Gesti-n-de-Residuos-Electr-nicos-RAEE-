@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -15,6 +16,7 @@ import com.example.demo.service.CategoriaService;
 
 @RestController
 @RequestMapping("/api/categorias")
+@Tag(name = "5. Categorías", description = "Clasificación de equipos electrónicos RAEE")
 public class CategoriaController {
 
     @Autowired
